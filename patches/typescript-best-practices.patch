@@ -1,0 +1,99 @@
+--- /dev/null
++++ b/LICENSE
+@@ -0,0 +1,21 @@
++MIT License
++
++Copyright (c) 2026 Lauren Tan
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
+--- /dev/null
++++ b/references/boundary-discipline.md
+@@ -0,0 +1,5 @@
++# Boundary Discipline
++
++Validate, narrow types, and handle errors where data crosses a system boundary (CLI args, config files, external APIs, network). Inside, trust the types: no re-validation and no redundant nil checks. Parse raw data into domain types at the boundary, and keep transport and framework types out of the public surface. Business logic lives in pure functions with no framework dependencies. The shell that calls them is thin.
++
++Two tests. Is this data crossing a boundary right now? If not, the validation is redundant. Can this be a pure function the shell just calls? If yes, extract it.
+--- a/references/patterns.md
++++ b/references/patterns.md
+@@ -3 +3 @@
+-Code examples for each rule in `SKILL.md`. The underlying principles are language-agnostic. See the **type-system-discipline** and **boundary-discipline** principle skills.
++Code examples for each rule in `SKILL.md`. The underlying principles are language-agnostic. See [Type System Discipline](type-system-discipline.md) and [Boundary Discipline](boundary-discipline.md).
+@@ -276 +276 @@
+-Validate once where data crosses in. Trust types inside. See the **boundary-discipline** principle skill.
++Validate once where data crosses in. Trust types inside. See [Boundary Discipline](boundary-discipline.md).
+--- /dev/null
++++ b/references/type-system-discipline.md
+@@ -0,0 +1,7 @@
++# Type System Discipline
++
++Make the compiler reject impossible states, mismatched primitives, and unhandled variants.
++
++- Brand semantic primitives. If two arguments share a primitive type but mean different things, give each its own type. Validate once at creation.
++- External data is untyped until parsed. JSON, RPC payloads, CLI args, config, environment variables, and database rows go through a parse function at the boundary that returns the typed model.
++- Derive types from authoritative schemas. When a schema file owns a shape, derive the type from it instead of hand-rolling a parallel one.
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -3,3 +3,2 @@
+-description: TypeScript best practices. Use when reading or editing any .ts or .tsx file.
+-paths: ["**/*.ts", "**/*.tsx"]
+-disable-model-invocation: true
++description: 阅读、编写或审查 .ts、.tsx 及 Vue 中的 TypeScript 时，检查类型建模、收窄和边界校验。
++license: MIT
+@@ -10 +9 @@
+-Apply the **type-system-discipline** principle skill first.
++First read [Type System Discipline](references/type-system-discipline.md).
+@@ -12,18 +11,16 @@
+-| Rule | Summary |
+-|------|---------|
+-| Discriminated unions | Model variants with a `kind` literal discriminant so impossible states can't be represented. No optional-field bags. |
+-| Branded types | Brand primitives with `& { readonly __brand: "X" }` so they can't be mixed up. Validate once at the boundary. A brand comes from a verifying type guard (`input is AgentId`), never from `as`. |
+-| Constructive modeling | Build the shape so the illegal value can't be constructed. `[T, ...T[]]` for non-empty, `[T, T][]` for even length, `start` plus `duration` for a range. Not a runtime guard, not a wish for refinement types. |
+-| Simplest total type | Keep `T[]` while every operation on it stays total. Strengthen to `NonEmpty<T>` only where the loose type forces `!`, a cast, or a "should never happen" throw. |
+-| `unknown` over `any` | External data is `unknown`. |
+-| Schemas before guards | Before hand-writing a property-by-property type guard, use the repository's runtime schema library and infer the type from the schema, such as `z.infer`. |
+-| No `as` casts | Every `as` is a runtime crash waiting. Cast only after validation. |
+-| Narrowing hierarchy | Discriminant switch > `in` operator > `typeof`/`instanceof` > user-defined type guard > `as`. |
+-| Type guards | Must verify the claim. A lying guard is worse than `as` because the bug hides behind a name that says it's safe. Name them `isX` or `hasX`. |
+-| Exhaustiveness | Inline `const _exhaustive: never = x;` in default arms so the compiler errors when a new variant is added. |
+-| `satisfies` over `as` | Validates the value without widening literal types. |
+-| Boundary validation | Parse where data crosses in, into a named domain type. `Record<string, unknown>` (however spelled) stops at that parse. Trust types inside. See the **boundary-discipline** principle skill. |
+-| Schema-derived types | Reach for `Pick`/`Omit`/`Parameters`/`ReturnType`/`Awaited`/`typeof` before declaring a new interface. |
+-| Object args | Pass objects, not positional, so argument order is self-documenting. Skip on hot paths (per-frame render, tokenizers, parsers). |
+-| Real tests | Don't mock what you can run. Prefer the framework's real test primitives with leak/disposable checks, and verify UI in a running build. Mock only what you can't run locally. |
+-| Structured telemetry | Prefer structured logger diagnostics with enough context to debug from an id. No `console.log` in shipped code. |
++- Discriminated unions. Model variants with a `kind` literal discriminant so impossible states can't be represented. No optional-field bags.
++- Branded types. Brand primitives with `& { readonly __brand: "X" }` so they can't be mixed up. Validate once at the boundary. A brand comes from a verifying type guard (`input is AgentId`), never from `as`.
++- Constructive modeling. Build the shape so the illegal value can't be constructed. `[T, ...T[]]` for non-empty, `[T, T][]` for even length, `start` plus `duration` for a range. Not a runtime guard, not a wish for refinement types.
++- Simplest total type. Keep `T[]` while every operation on it stays total. Strengthen to `NonEmpty<T>` only where the loose type forces `!`, a cast, or a "should never happen" throw.
++- `unknown` over `any`. External data is `unknown`.
++- Schemas before guards. Before hand-writing a property-by-property type guard, use the repository's runtime schema library and infer the type from the schema, such as `z.infer`.
++- No `as` casts. Every `as` is a runtime crash waiting. Cast only after validation.
++- Narrowing hierarchy. Discriminant switch > `in` operator > `typeof`/`instanceof` > user-defined type guard > `as`.
++- Type guards. Must verify the claim. A lying guard is worse than `as` because the bug hides behind a name that says it's safe. Name them `isX` or `hasX`.
++- Exhaustiveness. Inline `const _exhaustive: never = x;` in default arms so the compiler errors when a new variant is added.
++- `satisfies` over `as`. Validates the value without widening literal types.
++- Boundary validation. Parse where data crosses in, into a named domain type. `Record<string, unknown>` (however spelled) stops at that parse. Trust types inside. See [Boundary Discipline](references/boundary-discipline.md).
++- Schema-derived types. Reach for `Pick`/`Omit`/`Parameters`/`ReturnType`/`Awaited`/`typeof` before declaring a new interface.
++- Object args. Pass objects, not positional, so argument order is self-documenting. Skip on hot paths (per-frame render, tokenizers, parsers).
++- Real tests. Don't mock what you can run. Prefer the framework's real test primitives with leak/disposable checks, and verify UI in a running build. Mock only what you can't run locally.
++- Structured telemetry. Prefer structured logger diagnostics with enough context to debug from an id. No `console.log` in shipped code.
+@@ -31 +28 @@
+-Examples: `references/patterns.md`.
++See [TypeScript patterns](references/patterns.md) for examples.
